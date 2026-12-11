@@ -87,7 +87,7 @@ fun GrowGuideCard(guide: GrowGuide, onSetLocation: () -> Unit, modifier: Modifie
             if (local != null && fit != null) {
                 AssistChip(
                     onClick = { expandedState = true },
-                    label = { Text("${fit.label} · ${local.locationName}") },
+                    label = { Text("${fit.label} · ${local.locationName}", style = MaterialTheme.typography.labelMedium) },
                     colors = AssistChipDefaults.assistChipColors(labelColor = fit.color()),
                 )
             }

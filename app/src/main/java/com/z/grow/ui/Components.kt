@@ -135,6 +135,8 @@ fun GrowSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier
     val knob by animateDpAsState(if (checked) 20.dp else 0.dp, label = "knob")
     Box(
         modifier
+            // Keeps text beside the switch from running into it.
+            .padding(start = 12.dp)
             .size(width = 51.dp, height = 31.dp)
             .clip(CircleShape)
             .background(track.copy(alpha = if (enabled) 1f else 0.5f))
