@@ -195,9 +195,9 @@ fun PickerField(label: String, value: String, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateField(label: String, epochDay: Long, onChange: (Long) -> Unit) {
+fun DateField(label: String, epochDay: Long, format: (Long) -> String = ::formatDay, onChange: (Long) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    PickerField(label, formatDay(epochDay)) { open = true }
+    PickerField(label, format(epochDay)) { open = true }
     if (open) {
         val state = rememberDatePickerState(initialSelectedDateMillis = epochDay * MILLIS_PER_DAY)
         DatePickerDialog(
