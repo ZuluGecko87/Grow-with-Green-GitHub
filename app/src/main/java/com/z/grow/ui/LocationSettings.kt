@@ -9,13 +9,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -110,24 +107,21 @@ private fun CustomLocationFields(location: GrowLocation, onChange: (GrowLocation
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-            listOf(false, true).forEachIndexed { index, south ->
-                SegmentedButton(
-                    selected = location.southern == south,
-                    onClick = {
-                        if (location.southern != south) {
-                            val (last, first) = defaultFrosts(south)
-                            onChange(
-                                location.copy(
-                                    latitude = -location.latitude,
-                                    lastFrost = location.lastFrost?.let { last },
-                                    firstFrost = location.firstFrost?.let { first },
-                                ),
-                            )
-                        }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index, 2),
-                ) { Text(if (south) "South" else "North") }
+        SegmentedControl(
+            options = listOf(false, true),
+            selected = location.southern,
+            label = { south -> if (south) "South" else "North" },
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+        ) { south ->
+            if (location.southern != south) {
+                val (last, first) = defaultFrosts(south)
+                onChange(
+                    location.copy(
+                        latitude = -location.latitude,
+                        lastFrost = location.lastFrost?.let { last },
+                        firstFrost = location.firstFrost?.let { first },
+                    ),
+                )
             }
         }
     }
@@ -140,7 +134,7 @@ private fun CustomLocationFields(location: GrowLocation, onChange: (GrowLocation
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(
+        GrowSwitch(
             checked = location.frostFree,
             onCheckedChange = { on ->
                 if (on) {

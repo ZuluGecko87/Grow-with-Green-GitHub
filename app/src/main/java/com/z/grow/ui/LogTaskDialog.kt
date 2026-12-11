@@ -8,9 +8,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,15 +54,7 @@ fun LogTaskDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (request.plant == null) {
                     DropdownField("Plant", plants, plant, { it?.displayName ?: "Choose a plant" }) { plant = it }
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        TaskKind.entries.forEachIndexed { index, k ->
-                            SegmentedButton(
-                                selected = kind == k,
-                                onClick = { kind = k },
-                                shape = SegmentedButtonDefaults.itemShape(index, TaskKind.entries.size),
-                            ) { Text(k.label) }
-                        }
-                    }
+                    SegmentedControl(TaskKind.entries, kind, { it.label }, Modifier.fillMaxWidth()) { kind = it }
                 }
                 Text("Readings are optional.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

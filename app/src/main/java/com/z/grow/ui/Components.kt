@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -26,7 +25,27 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Card
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,26 +83,124 @@ fun formatMinute(minuteOfDay: Int): String = "%02d:%02d".format(minuteOfDay / 60
 
 fun cycleLabel(hoursOn: Int) = "$hoursOn/${24 - hoursOn}"
 
+/**
+ * The navigation bar, in the iOS style: it blends into the background, with a large title on
+ * the main tabs and a centered title with a "‹ Back" button on screens opened from them.
+ * Action icons are tinted green.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GrowTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    TopAppBar(
-        title = { Text(title) },
-        navigationIcon = {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-            }
-        },
-        actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            titleContentColor = MaterialTheme.colorScheme.onPrimary,
-            navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-            actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
+    val colors = TopAppBarDefaults.topAppBarColors(
+        containerColor = MaterialTheme.colorScheme.background,
+        scrolledContainerColor = MaterialTheme.colorScheme.background,
+        titleContentColor = MaterialTheme.colorScheme.onBackground,
+        navigationIconContentColor = MaterialTheme.colorScheme.primary,
+        actionIconContentColor = MaterialTheme.colorScheme.primary,
     )
+    if (onBack == null) {
+        TopAppBar(
+            title = { Text(title, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            actions = actions,
+            colors = colors,
+        )
+    } else {
+        CenterAlignedTopAppBar(
+            title = { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = {
+                TextButton(
+                    onClick = onBack,
+                    contentPadding = PaddingValues(start = 2.dp, end = 8.dp),
+                    modifier = Modifier.semantics { contentDescription = "Back" },
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, modifier = Modifier.size(32.dp))
+                    Text("Back", style = MaterialTheme.typography.bodyLarge)
+                }
+            },
+            actions = actions,
+            colors = colors,
+        )
+    }
+}
+
+private val isDark: Boolean
+    @Composable get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+/** An iOS-style switch: a green capsule with a white knob. */
+@Composable
+fun GrowSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val on = if (isDark) Color(0xFF30D158) else Color(0xFF34C759)
+    val off = if (isDark) Color(0xFF39393D) else Color(0xFFE9E9EB)
+    val track by animateColorAsState(if (checked) on else off, label = "track")
+    val knob by animateDpAsState(if (checked) 20.dp else 0.dp, label = "knob")
+    Box(
+        modifier
+            .size(width = 51.dp, height = 31.dp)
+            .clip(CircleShape)
+            .background(track.copy(alpha = if (enabled) 1f else 0.5f))
+            .then(
+                if (onCheckedChange != null) {
+                    Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(2.dp),
+    ) {
+        Box(
+            Modifier
+                .offset(x = knob)
+                .size(27.dp)
+                .shadow(2.dp, CircleShape)
+                .background(Color.White, CircleShape),
+        )
+    }
+}
+
+/** An iOS-style segmented control: a grey track with the selected segment raised in white. */
+@Composable
+fun <T> SegmentedControl(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    onSelect: (T) -> Unit,
+) {
+    val dark = isDark
+    val track = if (dark) Color(0x3D767680) else Color(0x1F767680)
+    val raised = if (dark) Color(0xFF636366) else Color.White
+    val segment = RoundedCornerShape(7.dp)
+    Row(
+        modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(track)
+            .padding(2.dp)
+            .selectableGroup(),
+    ) {
+        options.forEach { option ->
+            val isSelected = option == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .then(if (isSelected) Modifier.shadow(1.dp, segment).background(raised, segment) else Modifier)
+                    .clip(segment)
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(option) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label(option),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -93,11 +210,12 @@ fun Dot(color: Color, modifier: Modifier = Modifier) {
 
 @Composable
 fun SectionTitle(text: String) {
+    // Like an iOS grouped-list header: small grey capitals.
     Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 8.dp),
+        text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 12.dp),
     )
 }
 
@@ -185,10 +303,10 @@ fun SuggestField(
 /** A read-only field that opens a picker when tapped. */
 @Composable
 fun PickerField(label: String, value: String, onClick: () -> Unit) {
-    OutlinedCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text(value, style = MaterialTheme.typography.bodyLarge)
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

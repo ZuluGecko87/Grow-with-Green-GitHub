@@ -24,7 +24,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -114,7 +113,7 @@ fun SettingsScreen(vm: GrowViewModel, onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(
+                GrowSwitch(
                     checked = settings.remindersEnabled,
                     onCheckedChange = { on ->
                         if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifications.canPost(context)) {
@@ -186,7 +185,7 @@ fun SettingsScreen(vm: GrowViewModel, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
+                    GrowSwitch(
                         checked = settings.autoBackup,
                         onCheckedChange = { on -> vm.updateSettings { it.copy(autoBackup = on) } },
                     )

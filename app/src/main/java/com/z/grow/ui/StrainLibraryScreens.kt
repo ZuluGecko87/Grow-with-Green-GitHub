@@ -26,6 +26,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,10 +44,10 @@ import com.z.grow.data.GrowEnvironment
 import com.z.grow.data.LibraryStrain
 import com.z.grow.data.StrainLibrary
 
-/** The strain library as its own screen, opened from the Plants tab. */
+/** The Library tab: browse and research strains, and start a plant from one. */
 @Composable
-fun StrainLibraryScreen(vm: GrowViewModel, onBack: () -> Unit, onStartPlant: (LibraryStrain) -> Unit) {
-    StrainLibraryBrowser(vm, environment = null, useLabel = "Start a plant with this strain", onUse = onStartPlant, onClose = onBack)
+fun StrainLibraryScreen(vm: GrowViewModel, onStartPlant: (LibraryStrain) -> Unit) {
+    StrainLibraryBrowser(vm, environment = null, useLabel = "Start a plant with this strain", onUse = onStartPlant, onClose = null)
 }
 
 /**
@@ -68,7 +70,8 @@ private fun StrainLibraryBrowser(
     environment: GrowEnvironment?,
     useLabel: String,
     onUse: (LibraryStrain) -> Unit,
-    onClose: () -> Unit,
+    /** Leaves the library from its first page; null when it's a tab, which has nowhere to go back to. */
+    onClose: (() -> Unit)?,
 ) {
     var breeder by rememberSaveable { mutableStateOf<String?>(null) }
     var strainBreeder by rememberSaveable { mutableStateOf<String?>(null) }
@@ -76,7 +79,7 @@ private fun StrainLibraryBrowser(
     var query by rememberSaveable { mutableStateOf("") }
     val selected = strainBreeder?.let { b -> strainName?.let { LibraryStrain(b, it) } }
 
-    val back = {
+    val back: () -> Unit = {
         when {
             selected != null -> {
                 strainBreeder = null
@@ -86,17 +89,23 @@ private fun StrainLibraryBrowser(
                 breeder = null
                 query = ""
             }
-            else -> onClose()
+            else -> onClose?.invoke()
         }
     }
-    BackHandler(onBack = back)
+    val atStart = selected == null && breeder == null
+    BackHandler(enabled = !atStart || onClose != null, onBack = back)
 
     val title = when {
         selected != null -> selected.name
         breeder != null -> breeder!!
         else -> "Strain library"
     }
-    Scaffold(topBar = { GrowTopBar(title, onBack = back) }) { padding ->
+    val tabRoot = atStart && onClose == null
+    Scaffold(
+        topBar = { GrowTopBar(if (tabRoot) "Library" else title, onBack = if (tabRoot) null else back) },
+        // As a tab, the tab bar below already keeps content clear of the navigation bar.
+        contentWindowInsets = if (onClose == null) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
+    ) { padding ->
         if (selected != null) {
             StrainDetail(vm, selected, environment, useLabel, { onUse(selected) }, Modifier.padding(padding).consumeWindowInsets(padding))
             return@Scaffold

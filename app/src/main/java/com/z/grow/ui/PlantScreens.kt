@@ -30,14 +30,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,9 +49,6 @@ import androidx.compose.material3.FilledTonalButton
 import com.z.grow.data.DeathReason
 import com.z.grow.data.EarnedAchievement
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,7 +80,7 @@ import com.z.grow.data.TaskLog
 import java.time.LocalDate
 
 @Composable
-fun PlantsScreen(data: GrowData, vm: GrowViewModel, onOpen: (Long) -> Unit, onLibrary: () -> Unit) {
+fun PlantsScreen(data: GrowData, vm: GrowViewModel, onOpen: (Long) -> Unit) {
     var showArchive by rememberSaveable { mutableStateOf(false) }
     var pendingStage by remember { mutableStateOf<Pair<Plant, GrowStage>?>(null) }
     var editingLog by remember { mutableStateOf<TaskLog?>(null) }
@@ -109,39 +104,24 @@ fun PlantsScreen(data: GrowData, vm: GrowViewModel, onOpen: (Long) -> Unit, onLi
     Scaffold(
         topBar = {
             GrowTopBar("Plants") {
-                IconButton(onClick = onLibrary) { Icon(painterResource(R.drawable.ic_library), contentDescription = "Strain library") }
+                if (!showArchive) IconButton(onClick = { onOpen(0) }) { Icon(Icons.Filled.Add, contentDescription = "Add plant") }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (!showArchive) {
-                ExtendedFloatingActionButton(
-                    onClick = { onOpen(0) },
-                    icon = { Icon(Icons.Filled.Add, null) },
-                    text = { Text("Add plant") },
-                )
-            }
-        },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = !showArchive,
-                        onClick = { showArchive = false },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) { Text("Active (${data.activePlants.size})") }
-                    SegmentedButton(
-                        selected = showArchive,
-                        onClick = { showArchive = true },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) { Text("Archive (${data.archivedPlants.size})") }
-                }
+                SegmentedControl(
+                    options = listOf(false, true),
+                    selected = showArchive,
+                    label = { archived -> if (archived) "Archive (${data.archivedPlants.size})" else "Active (${data.activePlants.size})" },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { showArchive = it }
             }
             if (plants.isEmpty()) {
                 item {
@@ -465,7 +445,7 @@ fun PlantEditScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = f.remindersEnabled, onCheckedChange = { form = f.copy(remindersEnabled = it) })
+                GrowSwitch(checked = f.remindersEnabled, onCheckedChange = { form = f.copy(remindersEnabled = it) })
             }
 
             OutlinedTextField(
