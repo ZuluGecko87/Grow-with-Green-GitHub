@@ -1,3 +1,11 @@
+/** Short hash of the commit being built, shown in Settings; "unknown" outside a git checkout. */
+val gitCommit: String = runCatching {
+    providers.exec {
+        commandLine("git", "rev-parse", "--short", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+}.getOrNull().orEmpty().ifEmpty { "unknown" }
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,8 +21,10 @@ android {
         applicationId = "com.z.grow"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // Raise versionCode by one for every release, and versionName as major.minor.patch.
+        versionCode = 2
+        versionName = "1.1.0"
+        buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
     }
 
     buildTypes {
@@ -32,6 +42,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

@@ -15,6 +15,7 @@ An Android app for managing indoor and outdoor grows — plants, grow spaces, wa
 - **Reminders** — a daily notification of what's due, including overdue tasks.
 - **Achievements** — badges for milestones, shown on the plant that earned them.
 - **Look and feel** — a clean, iOS-inspired design: grouped grey backgrounds with white cards (black in dark mode), large titles, a flat tab bar, and iOS-style switches and segmented controls.
+- **Version label** — the foot of Settings shows the version name, build number, build type and the git commit the app was built from. Set `versionName` and `versionCode` in `app/build.gradle.kts`, and raise `versionCode` by one for each release.
 - **Backup** — save everything (database and photos) to Google Drive or any location via the system file picker; restore after a reinstall.
 
 ## Building
