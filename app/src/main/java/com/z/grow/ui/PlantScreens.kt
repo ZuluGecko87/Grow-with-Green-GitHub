@@ -68,6 +68,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.z.grow.data.Catalog
 import com.z.grow.data.Genetics
+import com.z.grow.data.LibraryStrain
+import com.z.grow.data.withLibraryStrain
+import androidx.compose.ui.res.painterResource
+import com.z.grow.R
 import com.z.grow.data.GrowData
 import com.z.grow.data.GrowEnvironment
 import com.z.grow.data.GrowGuides
@@ -81,7 +85,7 @@ import com.z.grow.data.TaskLog
 import java.time.LocalDate
 
 @Composable
-fun PlantsScreen(data: GrowData, vm: GrowViewModel, onOpen: (Long) -> Unit) {
+fun PlantsScreen(data: GrowData, vm: GrowViewModel, onOpen: (Long) -> Unit, onLibrary: () -> Unit) {
     var showArchive by rememberSaveable { mutableStateOf(false) }
     var pendingStage by remember { mutableStateOf<Pair<Plant, GrowStage>?>(null) }
     var editingLog by remember { mutableStateOf<TaskLog?>(null) }
@@ -103,7 +107,11 @@ fun PlantsScreen(data: GrowData, vm: GrowViewModel, onOpen: (Long) -> Unit) {
     }
 
     Scaffold(
-        topBar = { GrowTopBar("Plants") },
+        topBar = {
+            GrowTopBar("Plants") {
+                IconButton(onClick = onLibrary) { Icon(painterResource(R.drawable.ic_library), contentDescription = "Strain library") }
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (!showArchive) {
@@ -282,12 +290,17 @@ fun PlantEditScreen(
     data: GrowData,
     vm: GrowViewModel,
     onDone: () -> Unit,
+    /** For a new plant started from the strain library. */
+    initialStrain: LibraryStrain? = null,
     onNewJournal: () -> Unit,
     onOpenJournal: (Long) -> Unit,
 ) {
     val context = LocalContext.current
     val location = vm.settings.collectAsStateWithLifecycle().value.location
-    var form by remember { mutableStateOf(if (id == 0L) Plant() else null) }
+    var form by remember {
+        mutableStateOf(if (id == 0L) Plant().let { p -> initialStrain?.let { p.withLibraryStrain(it).copy(name = it.name) } ?: p } else null)
+    }
+    var browsingLibrary by remember { mutableStateOf(false) }
     var original by remember { mutableStateOf<Plant?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var editingLog by remember { mutableStateOf<TaskLog?>(null) }
@@ -388,6 +401,10 @@ fun PlantEditScreen(
                 onValueChange = { form = f.copy(strain = it) },
                 placeholder = "Pick one or type your own",
             )
+            OutlinedButton(onClick = { browsingLibrary = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(painterResource(R.drawable.ic_library), contentDescription = null)
+                Text("Browse strain library", Modifier.padding(start = 8.dp))
+            }
             DropdownField("Genetics", Genetics.entries, f.genetics, { it.label }) { form = f.copy(genetics = it) }
             DropdownField("Started from", PlantSource.entries, f.source, { it.label }) { form = f.copy(source = it) }
             val environment = data.environment(f.environmentId)
@@ -458,22 +475,20 @@ fun PlantEditScreen(
 
     editingLog?.let { LogEditDialog(it, data, vm) { editingLog = null } }
 
-    if (editingLocation) {
-        // A dialog rather than the Settings screen, so unsaved edits to this plant are kept.
-        AlertDialog(
-            onDismissRequest = { editingLocation = false },
-            title = { Text("Where do you grow?") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "Sowing dates are worked out from your latitude and average frost dates. You can change this later in Settings.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    LocationSettings(location) { picked -> vm.updateSettings { it.copy(location = picked) } }
-                }
+    if (browsingLibrary) {
+        StrainLibraryDialog(
+            vm = vm,
+            environment = form?.let { data.environment(it.environmentId) },
+            onPick = { picked ->
+                form = form?.let { p -> p.withLibraryStrain(picked).let { if (it.name.isBlank()) it.copy(name = picked.name) else it } }
+                browsingLibrary = false
             },
-            confirmButton = { TextButton(onClick = { editingLocation = false }) { Text("Done") } },
+            onDismiss = { browsingLibrary = false },
         )
+    }
+
+    if (editingLocation) {
+        LocationDialog(location, onChange = { picked -> vm.updateSettings { it.copy(location = picked) } }, onDismiss = { editingLocation = false })
     }
 
     val current = form

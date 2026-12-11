@@ -52,10 +52,14 @@ private fun Fit.color(): Color = when (this) {
     Fit.POOR -> MaterialTheme.colorScheme.error
 }
 
-/** Growing guide for the plant being edited; collapsed to a summary until tapped. */
+/**
+ * Growing guide for a plant or library strain. Collapsed to a summary until tapped, unless
+ * [alwaysExpanded], where there's nothing else on the page to make room for.
+ */
 @Composable
-fun GrowGuideCard(guide: GrowGuide, onSetLocation: () -> Unit, modifier: Modifier = Modifier) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+fun GrowGuideCard(guide: GrowGuide, onSetLocation: () -> Unit, modifier: Modifier = Modifier, alwaysExpanded: Boolean = false) {
+    var expandedState by rememberSaveable { mutableStateOf(false) }
+    val expanded = alwaysExpanded || expandedState
     val local = guide.local
     val small = MaterialTheme.typography.bodySmall
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -65,29 +69,31 @@ fun GrowGuideCard(guide: GrowGuide, onSetLocation: () -> Unit, modifier: Modifie
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
-                Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                Modifier.fillMaxWidth().clickable(enabled = !alwaysExpanded) { expandedState = !expandedState },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text("🌱 Growing guide: ${guide.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(guide.summary, style = small, color = muted)
                 }
-                Icon(
-                    if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Hide guide" else "Show guide",
-                )
+                if (!alwaysExpanded) {
+                    Icon(
+                        if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                        contentDescription = if (expanded) "Hide guide" else "Show guide",
+                    )
+                }
             }
             val fit = local?.fit
             if (local != null && fit != null) {
                 AssistChip(
-                    onClick = { expanded = true },
+                    onClick = { expandedState = true },
                     label = { Text("${fit.label} · ${local.locationName}") },
                     colors = AssistChipDefaults.assistChipColors(labelColor = fit.color()),
                 )
             }
             if (!expanded) {
-                TextButton(onClick = { expanded = true }) {
-                    Text("Show sowing dates and best practices")
+                TextButton(onClick = { expandedState = true }) {
+                    Text(if (guide.care.isEmpty()) "Show sowing dates and best practices" else "Show dates, feeding, watering, harvest and curing")
                 }
                 return@Column
             }
@@ -121,6 +127,11 @@ fun GrowGuideCard(guide: GrowGuide, onSetLocation: () -> Unit, modifier: Modifie
 
             GuideHeading("Best practices")
             guide.practices.forEach { Bullet(it) }
+
+            guide.care.forEach { section ->
+                GuideHeading(section.title)
+                section.items.forEach { Bullet(it) }
+            }
         }
     }
 }

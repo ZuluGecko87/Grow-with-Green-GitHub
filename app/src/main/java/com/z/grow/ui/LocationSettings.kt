@@ -1,6 +1,12 @@
 package com.z.grow.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -170,4 +176,26 @@ private fun CustomLocationFields(location: GrowLocation, onChange: (GrowLocation
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * Picks the growing location from a screen that has unsaved edits of its own (a dialog rather
+ * than the Settings screen, so those edits are kept). Changes are saved as they're made.
+ */
+@Composable
+fun LocationDialog(location: GrowLocation?, onChange: (GrowLocation?) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Where do you grow?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Sowing dates are worked out from your latitude and average frost dates. You can change this later in Settings.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                LocationSettings(location, onChange)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
 }

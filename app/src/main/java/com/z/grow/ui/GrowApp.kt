@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import android.net.Uri
+import com.z.grow.data.LibraryStrain
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -95,7 +97,7 @@ fun GrowApp(vm: GrowViewModel = viewModel()) {
                 )
             }
             composable(Tab.PLANTS.route) {
-                PlantsScreen(data, vm, onOpen = { nav.open("plant/$it") })
+                PlantsScreen(data, vm, onOpen = { nav.open("plant/$it") }, onLibrary = { nav.open("library") })
             }
             composable(Tab.JOURNAL.route) {
                 JournalScreen(data, vm, onOpen = { nav.open("journal/$it") }, onNew = { nav.open("journal/0") })
@@ -103,10 +105,27 @@ fun GrowApp(vm: GrowViewModel = viewModel()) {
             composable(Tab.ENVIRONMENTS.route) {
                 EnvironmentsScreen(data, onOpen = { nav.open("environment/$it") })
             }
-            composable("plant/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
-                val id = it.arguments?.getLong("id") ?: 0L
+            composable(
+                "plant/{id}?breeder={breeder}&strain={strain}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("breeder") {
+                        type = NavType.StringType
+                        nullable = true
+                    },
+                    navArgument("strain") {
+                        type = NavType.StringType
+                        nullable = true
+                    },
+                ),
+            ) {
+                val args = requireNotNull(it.arguments)
+                val id = args.getLong("id")
+                val breeder = args.getString("breeder")
+                val strain = args.getString("strain")
                 PlantEditScreen(
                     id = id,
+                    initialStrain = if (breeder != null && strain != null) LibraryStrain(breeder, strain) else null,
                     data = data,
                     vm = vm,
                     onDone = { nav.popBackStack() },
@@ -139,6 +158,13 @@ fun GrowApp(vm: GrowViewModel = viewModel()) {
                     data = data,
                     vm = vm,
                     onDone = { nav.popBackStack() },
+                )
+            }
+            composable("library") {
+                StrainLibraryScreen(
+                    vm = vm,
+                    onBack = { nav.popBackStack() },
+                    onStartPlant = { s -> nav.open("plant/0?breeder=${Uri.encode(s.breeder)}&strain=${Uri.encode(s.name)}") },
                 )
             }
             composable("achievements") {

@@ -11,6 +11,9 @@ enum class Fit(val label: String) {
     POOR("Poor fit outdoors"),
 }
 
+/** A titled group of recommendations, such as feeding or curing. */
+data class GuideSection(val title: String, val items: List<String>)
+
 /** A line of the sowing calendar: one date, or a range. */
 data class GuideDate(val label: String, val from: LocalDate, val to: LocalDate? = null)
 
@@ -27,6 +30,8 @@ data class GrowGuide(
     val practices: List<String>,
     /** Sowing dates for the user's location; null when no location is set. */
     val local: LocalGuide?,
+    /** Feeding, watering, harvest and curing advice, where we have it. */
+    val care: List<GuideSection> = emptyList(),
 )
 
 data class LocalGuide(
@@ -178,8 +183,6 @@ object GrowGuides {
         val practices = buildList {
             add("Give it full sun: at least 6 hours of direct light outdoors, ideally 8 or more.")
             add(phAdvice(ctx.medium, "6.0–7.0"))
-            add("Water deeply, then let the top 2–3 cm (1 inch) dry out; a pot that feels light is ready. Constantly wet roots invite rot and fungus gnats.")
-            add("Feed lightly at first, then use more nitrogen in veg and more phosphorus and potassium in flower. Pale lower leaves usually mean hungry; burnt tips mean too much.")
             if (auto) {
                 add("Sow straight into the final container (11–20 L / 3–5 gal or larger): autos can't make up days lost to transplant shock.")
                 add("Train gently: low-stress bending is fine, but avoid topping after week 3 and heavy defoliation.")
@@ -203,11 +206,128 @@ object GrowGuides {
                 add("Regular seeds are about half male. Check at pre-flower and remove males before they release pollen.")
             }
             add("Outdoors, check for caterpillars and bud rot every few days from mid-flower, and remove any brown, mushy buds at once.")
-            add("Harvest when most trichomes are cloudy with some amber (check with a jeweller's loupe).")
         }
 
+        val care = listOf(
+            GuideSection("Feeding", cannabisFeeding(ctx.medium, lean, auto)),
+            GuideSection("Watering", cannabisWatering(ctx.medium, lean, auto)),
+            GuideSection("Harvest", cannabisHarvest(lean, auto, flowerWeeks, autoWeeks)),
+            GuideSection("Drying & curing", cannabisCuring(lean)),
+        )
         val local = ctx.local { s -> if (auto) autoPlan(s, autoWeeks) else photoPlan(s, lean, flowerWeeks) }
-        return GrowGuide(strainName.ifBlank { "Cannabis" }, summary, basis, known?.notes, climate, practices, local)
+        return GrowGuide(strainName.ifBlank { "Cannabis" }, summary, basis, known?.notes, climate, practices, local, care)
+    }
+
+    private fun cannabisFeeding(medium: GrowMedium?, lean: Lean, auto: Boolean): List<String> = buildList {
+        add(
+            when (medium) {
+                GrowMedium.LIVING_SOIL ->
+                    "Living soil feeds the plant through its soil life: top-dress with compost or dry amendments every 3–4 weeks, and add a " +
+                        "bloom top-dress (more phosphorus and potassium) ${if (auto) "around week 4" else "at the flip to flower"}. Skip bottled salts."
+                GrowMedium.SOIL ->
+                    "Fresh potting soil with fertiliser usually carries a plant for 3–4 weeks. After that, feed at about half strength every second or third watering."
+                GrowMedium.COCO, GrowMedium.SOILLESS, GrowMedium.ROCKWOOL ->
+                    "${medium.label} holds almost no nutrients: feed a little with most waterings from the first true leaves, and add Cal-Mag, which it tends to lock up."
+                GrowMedium.HYDRO, GrowMedium.AQUAPONIC ->
+                    "In ${medium.label.lowercase()} systems nutrients go straight to the roots: check EC and pH daily and change the reservoir every 7–14 days."
+                else ->
+                    "In soil, fresh potting mix feeds the plant for its first 3–4 weeks; in coco or hydro, feed a little with most waterings from the first true leaves."
+            },
+        )
+        if (medium != GrowMedium.LIVING_SOIL) {
+            add(
+                if (auto) {
+                    "Autos are light feeders: about half to three-quarters of the photoperiod strength (EC 0.8–1.4), starting gently around week 2."
+                } else {
+                    "Typical strength (EC): 0.4–0.8 for seedlings, 1.0–1.6 in veg and 1.4–2.0 in flower. Start low and raise it only while leaves stay deep green with clean tips."
+                },
+            )
+        }
+        add(
+            "Use a higher-nitrogen feed in veg. " +
+                (if (auto) "Once pistils show (around week 4), " else "From 2–3 weeks after the flip, ") +
+                "cut nitrogen and raise phosphorus and potassium: too much nitrogen late in flower leaves harsh, green-tasting buds.",
+        )
+        add(
+            when (lean) {
+                Lean.INDICA -> "Indica-leaning plants are usually hungry in flower, since dense buds need plenty of potassium. Feed toward the upper end, and back off at the first burnt tips."
+                Lean.HYBRID -> "Balanced hybrids usually do well on a middle-of-the-range feed."
+                Lean.SATIVA -> "Sativa-leaning plants are usually lighter feeders: stay at the lower end of the range, especially with nitrogen once flowering starts."
+            },
+        )
+        add("Read the leaves: pale lower leaves mean hungry (usually nitrogen), burnt or clawed tips mean too much, and rusty spots or yellowing between veins on new growth often point to calcium or magnesium, especially under LEDs.")
+        add(
+            when (medium) {
+                GrowMedium.LIVING_SOIL -> "Living soil doesn't need a flush before harvest: just water as usual."
+                GrowMedium.SOIL -> "Ease off feeding in the last 1–2 weeks and let the plant use up what's in the soil."
+                else -> "In the last 1–2 weeks many growers switch to plain, pH-adjusted water (a flush), or ease right off the feed in soil."
+            },
+        )
+    }
+
+    private fun cannabisWatering(medium: GrowMedium?, lean: Lean, auto: Boolean): List<String> = buildList {
+        add(
+            when (medium) {
+                GrowMedium.COCO, GrowMedium.SOILLESS ->
+                    "Water coco often and never let it dry out completely: once roots fill the pot, water to 10–20% runoff every day or two (daily for big plants in flower)."
+                GrowMedium.ROCKWOOL ->
+                    "Don't let rockwool dry out: water little and often, aiming for 10–20% runoff over the day."
+                GrowMedium.HYDRO, GrowMedium.AQUAPONIC ->
+                    "Keep the reservoir at 18–21 °C (65–70 °F) with an air stone: warm, still water holds little oxygen and invites root rot."
+                GrowMedium.LIVING_SOIL ->
+                    "Keep living soil evenly moist, never soggy or bone dry, so the soil life keeps working. A mulch layer on top slows drying."
+                else ->
+                    "Water deeply until a little runs out the bottom, then wait until the top 2–3 cm (1 inch) is dry and the pot feels light: usually every 2–4 days, more often in flower and heat. Constantly wet roots invite rot and fungus gnats."
+            },
+        )
+        add(
+            if (auto) {
+                "Autos sit in their final pot from day one: water a small circle around the seedling and widen it as roots spread, so the whole pot never sits wet."
+            } else {
+                "Seedlings need very little: water a small circle around the stem until roots reach the edge of the pot. Overwatering is the most common way to lose them."
+            },
+        )
+        add("Use room-temperature, pH-adjusted water. Let heavily chlorinated tap water stand overnight, or filter it.")
+        add("Water need peaks in mid-flower, when a big plant can drink several litres (about a gallon) a day. Water early in the day and keep water off the buds.")
+        when (lean) {
+            Lean.INDICA -> add("Dense buds hold moisture: water in the morning so humidity drops by night, and keep humidity under 50% in late flower to prevent bud rot.")
+            Lean.SATIVA -> add("Tall sativa-leaning plants with big root systems drink a lot in the stretch: check pots daily then, and don't let them wilt.")
+            Lean.HYBRID -> add("Keep humidity around 40–50% in late flower to keep bud rot away.")
+        }
+        add("Use the plant's watering schedule as a reminder, then check the pot rather than the calendar: lift it or push a finger in before you water.")
+    }
+
+    private fun cannabisHarvest(lean: Lean, auto: Boolean, flowerWeeks: IntRange, autoWeeks: IntRange): List<String> = buildList {
+        add(
+            if (auto) "Expect harvest about ${range(autoWeeks)} weeks after the seed sprouts. Some autos run longer: go by the trichomes, not the calendar."
+            else "Expect harvest about ${range(flowerWeeks)} weeks after the flip to 12/12 (or after flowering starts outdoors). Go by the trichomes, not the calendar.",
+        )
+        add(
+            when (lean) {
+                Lean.INDICA -> "Check trichomes with a 60× loupe on the buds, not the sugar leaves. For the heavier, more relaxing effect indicas are grown for, wait until they're mostly cloudy with 20–30% amber."
+                Lean.HYBRID -> "Check trichomes with a 60× loupe on the buds, not the sugar leaves. Harvest when most are cloudy with 10–20% amber."
+                Lean.SATIVA -> "Check trichomes with a 60× loupe on the buds, not the sugar leaves. For a brighter, more uplifting effect, harvest when most are cloudy with only 5–10% amber."
+            },
+        )
+        add("Most pistils (hairs) turning orange-brown and curling in is an early sign; clear trichomes mean it's not ready yet.")
+        if (lean == Lean.SATIVA) add("Sativas often ripen top-down: you can take the tops first and give the lower buds another week.")
+        add("Outdoors, harvest ahead of long rain or a hard frost, even a few days early: rot spreads fast through ripe buds.")
+        add("Wet-trim right after the chop if your drying room is humid; hang whole branches and trim once dry if it's dry, for a slower dry and better flavour.")
+    }
+
+    private fun cannabisCuring(lean: Lean): List<String> = buildList {
+        add("Dry in the dark at about 15–21 °C (60–70 °F) and 55–62% humidity, with gentle air movement in the room but not blowing on the buds, for 7–14 days.")
+        add("It's ready when small stems snap rather than bend and buds feel dry outside but still slightly springy.")
+        when (lean) {
+            Lean.INDICA -> add("Dense indica buds dry slowly from the inside. If the humidity in the jar climbs past 65% within hours, take them out and hang them another day or two.")
+            Lean.SATIVA -> add("Airy, foxtailed sativa buds dry fast: keep the room at the cool, humid end of the range so they take at least a week.")
+            Lean.HYBRID -> add("Aim for a slow dry of 10 days or more: fast-dried buds taste grassy and harsh.")
+        }
+        add("Trim, then fill airtight glass jars about three-quarters full.")
+        add("Open the jars for a few minutes once or twice a day in the first week (burping), every few days in weeks 2–3, then weekly.")
+        add("Aim for 58–62% humidity in the jar: a small hygrometer or a 62% humidity pack helps. Above 65% risks mould, so let the buds air out for a few hours.")
+        add("Cure for at least 2 weeks; flavour and smoothness keep improving for 4–8 weeks. Store the jars somewhere cool and dark.")
+        add("Move the plant to the Drying stage and then Curing, and the app will count down the days for you.")
     }
 
     private fun photoPlan(s: Season, lean: Lean, flowerWeeks: IntRange): LocalPlan {
