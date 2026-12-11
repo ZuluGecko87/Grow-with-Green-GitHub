@@ -9,25 +9,42 @@ data class LibraryStrain(val breeder: String, val name: String) {
     /** Typical figures, when the name matches a strain we know (ignoring words like "Auto" or "Fem"). */
     val known: KnownStrain? get() = Varieties.strain(name)
 
+    /** The breeder's own published figures, when we have them. */
+    val published: StrainFigures? get() = BreederFigures.lookup(breeder, name)
+
+    val genetics: Genetics? get() = published?.genetics ?: known?.genetics
+
     val autoflower: Boolean get() = GrowGuides.isAutoflower(Plant(type = PlantType.CANNABIS, strain = name, manufacturer = breeder))
 
     /** One line for lists, e.g. "Autoflower · Indica" or "Photoperiod · Sativa-dominant hybrid · 9–10 weeks flowering". */
     val label: String
         get() {
-            val k = known
-            return listOfNotNull(
-                if (autoflower) "Autoflower" else "Photoperiod",
-                k?.genetics?.label,
-                k?.takeIf { !autoflower }?.flowerWeeks?.let { w -> "${if (w.first == w.last) "${w.first}" else "${w.first}–${w.last}"} weeks flowering" },
-            ).joinToString(" · ")
+            val p = published
+            val auto = autoflower
+            val timing = when {
+                auto && p?.seedToHarvestWeeks != null -> "${span(p.seedToHarvestWeeks)} weeks seed to harvest"
+                p?.flowerWeeks != null -> "${span(p.flowerWeeks)} weeks flowering"
+                !auto -> known?.flowerWeeks?.let { "${span(it)} weeks flowering" }
+                else -> null
+            }
+            return listOfNotNull(if (auto) "Autoflower" else "Photoperiod", genetics?.label, timing).joinToString(" · ")
         }
+
+    private fun span(w: IntRange) = if (w.first == w.last) "${w.first}" else "${w.first}–${w.last}"
 }
 
 object StrainLibrary {
     data class Breeder(val name: String, val strainCount: Int)
 
     private val lineups: Map<String, List<String>> by lazy {
-        breederStrains.mapValues { (_, names) -> names.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() } }
+        // Lineups, plus strains a breeder publishes figures for that the lineup missed.
+        (breederStrains.keys + BreederFigures.breeders).associateWith { breeder ->
+            (breederStrains[breeder].orEmpty() + BreederFigures.strains(breeder).map { it.name })
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinctBy { BreederFigures.key(it) }
+                .sortedBy { it.lowercase() }
+        }
     }
 
     /** Generic first, then every breeder whose lineup we have, A to Z. */
@@ -66,7 +83,7 @@ object StrainLibrary {
     ): GrowGuide {
         val plant = Plant().withLibraryStrain(strain)
         val guide = GrowGuides.forPlant(plant, environment, location, today)
-        if (strain.known != null) return guide
+        if (strain.known != null || strain.published != null) return guide
         val source = if (strain.isGeneric) "the strain's breeder" else strain.breeder
         return guide.copy(
             basis = "We don't have typical figures for ${strain.name} yet, so this assumes a balanced hybrid. Check $source's notes for its flowering time.",
@@ -79,7 +96,7 @@ object StrainLibrary {
  * know them, and autoflower or feminized seed to match. Other details are kept.
  */
 fun Plant.withLibraryStrain(strain: LibraryStrain): Plant {
-    val known = strain.known
+    val known = strain.genetics
     val source = when {
         strain.autoflower -> PlantSource.AUTOFLOWER
         source == PlantSource.AUTOFLOWER -> PlantSource.FEMINIZED
@@ -90,7 +107,7 @@ fun Plant.withLibraryStrain(strain: LibraryStrain): Plant {
         manufacturer = strain.breeder,
         strain = strain.name,
         // Keep genetics the user set for this same strain; a different strain we don't know starts unset.
-        genetics = known?.genetics ?: if (this.strain.trim().equals(strain.name, ignoreCase = true)) genetics else Genetics.UNKNOWN,
+        genetics = known ?: if (this.strain.trim().equals(strain.name, ignoreCase = true)) genetics else Genetics.UNKNOWN,
         source = source,
     )
 }

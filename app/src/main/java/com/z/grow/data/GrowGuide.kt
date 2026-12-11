@@ -74,7 +74,9 @@ object GrowGuides {
         plant.source == PlantSource.AUTOFLOWER ||
             plant.genetics == Genetics.RUDERALIS ||
             Regex("\\bauto(flower(ing)?|matic)?\\b", RegexOption.IGNORE_CASE).containsMatchIn(plant.strain) ||
-            plant.manufacturer.trim().lowercase() in autoOnlyBreeders
+            plant.manufacturer.trim().lowercase() in autoOnlyBreeders ||
+            // Some autos don't say so in their name (Royal Queen's Quick One, Easy Bud…).
+            BreederFigures.lookup(plant.manufacturer, plant.strain)?.autoflower == true
 
     private class GuideContext(val plant: Plant, val environment: GrowEnvironment?, val location: GrowLocation?, val today: LocalDate) {
         val medium: GrowMedium? get() = environment?.medium
@@ -126,34 +128,52 @@ object GrowGuides {
     private fun cannabis(ctx: GuideContext): GrowGuide {
         val plant = ctx.plant
         val known = Varieties.strain(plant.strain)
+        val published = BreederFigures.lookup(plant.manufacturer, plant.strain)
         val auto = isAutoflower(plant)
         val chosen = plant.genetics.takeIf { it in cannabisGenetics }
-        val genetics = chosen ?: known?.genetics ?: Genetics.HYBRID
+        val genetics = chosen ?: published?.genetics ?: known?.genetics ?: Genetics.HYBRID
         val lean = when (genetics) {
             Genetics.INDICA, Genetics.INDICA_DOMINANT -> Lean.INDICA
             Genetics.SATIVA, Genetics.SATIVA_DOMINANT -> Lean.SATIVA
             else -> Lean.HYBRID
         }
-        val flowerWeeks = known?.flowerWeeks ?: when (genetics) {
+        val flowerWeeks = published?.flowerWeeks?.takeIf { !auto } ?: known?.flowerWeeks ?: when (genetics) {
             Genetics.INDICA -> 7..9
             Genetics.INDICA_DOMINANT -> 8..9
             Genetics.SATIVA_DOMINANT -> 9..11
             Genetics.SATIVA -> 10..14
             else -> 8..10
         }
-        val autoWeeks = when (lean) {
+        val autoWeeks = published?.seedToHarvestWeeks ?: when (lean) {
             Lean.INDICA -> 9..11
             Lean.HYBRID -> 10..12
             Lean.SATIVA -> 11..13
         }
+        // Some breeders give an auto's flowering phase rather than its whole cycle.
+        val autoFlowerWeeks = published?.flowerWeeks?.takeIf { auto }
 
         val summary = if (auto) {
-            "Autoflower · ${genetics.label} · about ${range(autoWeeks)} weeks from seed to harvest"
+            "Autoflower · ${genetics.label} · " +
+                (autoFlowerWeeks?.let { "flowers for about ${range(it)} weeks · " } ?: "") +
+                "about ${range(autoWeeks)} weeks from seed to harvest"
         } else {
             "Photoperiod · ${genetics.label} · about ${range(flowerWeeks)} weeks of flowering"
         }
         val strainName = plant.strain.trim()
+        val citation = BreederFigures.citation(plant.manufacturer)
         val basis = when {
+            published != null && citation != null -> {
+                val timed = (if (auto) published.seedToHarvestWeeks ?: published.flowerWeeks else published.flowerWeeks) != null
+                val what = when {
+                    published.genetics != null && timed -> "Genetics and timing"
+                    published.genetics != null -> "Genetics"
+                    else -> "Timing"
+                }
+                "$what from $citation." +
+                    (if (!timed) " Flowering time isn't published, so it's estimated from the genetics." else "") +
+                    (if (auto && published.seedToHarvestWeeks == null) " Seed to harvest is estimated." else "") +
+                    " Phenotypes and conditions vary."
+            }
             known != null -> "Typical figures for ${known.name}${if (auto) " (autoflower versions run on their own clock)" else ""}. Your breeder's notes may differ."
             chosen != null -> "Based on the genetics you picked. Breeder notes for ${strainName.ifBlank { "this strain" }} will be more precise."
             else -> "Genetics aren't set, so this assumes a balanced hybrid. Set Genetics above for a better estimate."
@@ -211,7 +231,7 @@ object GrowGuides {
         val care = listOf(
             GuideSection("Feeding", cannabisFeeding(ctx.medium, lean, auto)),
             GuideSection("Watering", cannabisWatering(ctx.medium, lean, auto)),
-            GuideSection("Harvest", cannabisHarvest(lean, auto, flowerWeeks, autoWeeks)),
+            GuideSection("Harvest", cannabisHarvest(lean, auto, flowerWeeks, autoWeeks, autoFlowerWeeks)),
             GuideSection("Drying & curing", cannabisCuring(lean)),
         )
         val local = ctx.local { s -> if (auto) autoPlan(s, autoWeeks) else photoPlan(s, lean, flowerWeeks) }
@@ -297,9 +317,13 @@ object GrowGuides {
         add("Use the plant's watering schedule as a reminder, then check the pot rather than the calendar: lift it or push a finger in before you water.")
     }
 
-    private fun cannabisHarvest(lean: Lean, auto: Boolean, flowerWeeks: IntRange, autoWeeks: IntRange): List<String> = buildList {
+    private fun cannabisHarvest(lean: Lean, auto: Boolean, flowerWeeks: IntRange, autoWeeks: IntRange, autoFlowerWeeks: IntRange?): List<String> = buildList {
         add(
-            if (auto) "Expect harvest about ${range(autoWeeks)} weeks after the seed sprouts. Some autos run longer: go by the trichomes, not the calendar."
+            if (auto) {
+                "Expect harvest about ${range(autoWeeks)} weeks after the seed sprouts" +
+                    (autoFlowerWeeks?.let { ", after about ${range(it)} weeks of flowering" } ?: "") +
+                    ". Some autos run longer: go by the trichomes, not the calendar."
+            }
             else "Expect harvest about ${range(flowerWeeks)} weeks after the flip to 12/12 (or after flowering starts outdoors). Go by the trichomes, not the calendar.",
         )
         add(
