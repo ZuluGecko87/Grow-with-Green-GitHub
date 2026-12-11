@@ -78,6 +78,8 @@ fun LocationSettings(location: GrowLocation?, onChange: (GrowLocation?) -> Unit)
 private fun CustomLocationFields(location: GrowLocation, onChange: (GrowLocation) -> Unit) {
     var latitudeText by rememberSaveable { mutableStateOf("%.1f".format(abs(location.latitude))) }
     val parsed = latitudeText.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..66.0 }
+    // Frost dates put aside while frost-free is on: (southern, last frost, first frost).
+    var setAsideFrosts by rememberSaveable { mutableStateOf<Triple<Boolean, MonthDay, MonthDay>?>(null) }
 
     OutlinedTextField(
         value = location.name,
@@ -136,9 +138,16 @@ private fun CustomLocationFields(location: GrowLocation, onChange: (GrowLocation
             checked = location.frostFree,
             onCheckedChange = { on ->
                 if (on) {
+                    val last = location.lastFrost
+                    val first = location.firstFrost
+                    if (last != null && first != null) setAsideFrosts = Triple(location.southern, last, first)
                     onChange(location.copy(lastFrost = null, firstFrost = null))
                 } else {
-                    val (last, first) = defaultFrosts(location.southern)
+                    // Bring back the dates set before frost-free was turned on, if the hemisphere hasn't changed.
+                    val (last, first) = setAsideFrosts
+                        ?.takeIf { it.first == location.southern }
+                        ?.let { it.second to it.third }
+                        ?: defaultFrosts(location.southern)
                     onChange(location.copy(lastFrost = last, firstFrost = first))
                 }
             },
