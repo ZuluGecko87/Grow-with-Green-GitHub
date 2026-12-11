@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -38,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,12 +63,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.z.grow.data.Catalog
 import com.z.grow.data.Genetics
 import com.z.grow.data.GrowData
 import com.z.grow.data.GrowEnvironment
+import com.z.grow.data.GrowGuides
 import com.z.grow.data.GrowStage
 import com.z.grow.data.PhotoStore
 import com.z.grow.data.Plant
@@ -282,11 +286,13 @@ fun PlantEditScreen(
     onOpenJournal: (Long) -> Unit,
 ) {
     val context = LocalContext.current
+    val location = vm.settings.collectAsStateWithLifecycle().value.location
     var form by remember { mutableStateOf(if (id == 0L) Plant() else null) }
     var original by remember { mutableStateOf<Plant?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var editingLog by remember { mutableStateOf<TaskLog?>(null) }
     var stageDialog by remember { mutableStateOf<GrowStage?>(null) }
+    var editingLocation by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
         if (id != 0L) {
             val loaded = vm.plant(id) ?: Plant()
@@ -384,6 +390,11 @@ fun PlantEditScreen(
             )
             DropdownField("Genetics", Genetics.entries, f.genetics, { it.label }) { form = f.copy(genetics = it) }
             DropdownField("Started from", PlantSource.entries, f.source, { it.label }) { form = f.copy(source = it) }
+            val environment = data.environment(f.environmentId)
+            val guide = remember(f.type, f.strain, f.genetics, f.source, f.manufacturer, environment, location) {
+                GrowGuides.forPlant(f, environment, location)
+            }
+            GrowGuideCard(guide, onSetLocation = { editingLocation = true })
 
             SectionTitle("Grow")
             DropdownField(
@@ -446,6 +457,24 @@ fun PlantEditScreen(
     }
 
     editingLog?.let { LogEditDialog(it, data, vm) { editingLog = null } }
+
+    if (editingLocation) {
+        // A dialog rather than the Settings screen, so unsaved edits to this plant are kept.
+        AlertDialog(
+            onDismissRequest = { editingLocation = false },
+            title = { Text("Where do you grow?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Sowing dates are worked out from your latitude and average frost dates. You can change this later in Settings.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    LocationSettings(location) { picked -> vm.updateSettings { it.copy(location = picked) } }
+                }
+            },
+            confirmButton = { TextButton(onClick = { editingLocation = false }) { Text("Done") } },
+        )
+    }
 
     val current = form
     val target = stageDialog

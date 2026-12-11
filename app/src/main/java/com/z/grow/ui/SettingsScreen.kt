@@ -143,6 +143,13 @@ fun SettingsScreen(vm: GrowViewModel, onBack: () -> Unit) {
                 )
             }
 
+            SectionTitle("Growing location")
+            Text(
+                "Used by each plant's growing guide to work out sowing, planting-out and harvest dates from your latitude and average frost dates.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            LocationSettings(settings.location) { location -> vm.updateSettings { it.copy(location = location) } }
+
             SectionTitle("Backup to Google Drive")
             Text(
                 "Saves all plants, spaces, logs, journal entries and photos into one file. " +
