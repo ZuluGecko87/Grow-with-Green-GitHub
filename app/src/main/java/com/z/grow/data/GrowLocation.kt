@@ -101,6 +101,7 @@ object Locations {
         place("USA – Colorado Front Range", 39.7, md(5, 10), md(10, 1)),
         place("USA – Midwest (Chicago, Detroit)", 42.0, md(5, 1), md(10, 15)),
         place("USA – Northeast (New York, Boston)", 41.5, md(4, 20), md(10, 25)),
+        place("USA – Mid-Atlantic (Philadelphia, Baltimore, DC)", 39.5, md(4, 10), md(10, 30)),
         place("USA – Southeast (Atlanta, Carolinas)", 34.5, md(3, 25), md(11, 5)),
         place("USA – Texas (Austin, Dallas)", 31.5, md(3, 10), md(11, 20)),
         place("USA – Florida", 28.0, null, null),
