@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,8 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.z.grow.data.Catalog
 import com.z.grow.data.GrowEnvironment
@@ -51,16 +49,13 @@ fun StrainLibraryScreen(vm: GrowViewModel, onBack: () -> Unit, onStartPlant: (Li
 }
 
 /**
- * The strain library over the plant editor, so its unsaved edits are kept. Recommendations are
- * worked out for the plant's [environment].
+ * The strain library in place of the plant editor's form, which keeps its unsaved edits.
+ * (Not a dialog: dialog windows don't get the navigation bar insets, so the end of the list
+ * would sit under the navigation bar.) Recommendations are worked out for the plant's [environment].
  */
 @Composable
-fun StrainLibraryDialog(vm: GrowViewModel, environment: GrowEnvironment?, onPick: (LibraryStrain) -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
-            StrainLibraryBrowser(vm, environment, useLabel = "Use this strain", onUse = onPick, onClose = onDismiss)
-        }
-    }
+fun StrainLibraryPicker(vm: GrowViewModel, environment: GrowEnvironment?, onPick: (LibraryStrain) -> Unit, onDismiss: () -> Unit) {
+    StrainLibraryBrowser(vm, environment, useLabel = "Use this strain", onUse = onPick, onClose = onDismiss)
 }
 
 /**
@@ -103,14 +98,14 @@ private fun StrainLibraryBrowser(
     }
     Scaffold(topBar = { GrowTopBar(title, onBack = back) }) { padding ->
         if (selected != null) {
-            StrainDetail(vm, selected, environment, useLabel, { onUse(selected) }, Modifier.padding(padding))
+            StrainDetail(vm, selected, environment, useLabel, { onUse(selected) }, Modifier.padding(padding).consumeWindowInsets(padding))
             return@Scaffold
         }
         val currentBreeder = breeder
         val browsingBreeders = currentBreeder == null && query.isBlank()
         val results = remember(query, currentBreeder) { if (browsingBreeders) emptyList() else StrainLibrary.search(query, currentBreeder) }
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).imePadding(),
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

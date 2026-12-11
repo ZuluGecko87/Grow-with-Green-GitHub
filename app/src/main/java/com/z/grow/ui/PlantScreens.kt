@@ -328,6 +328,21 @@ fun PlantEditScreen(
         onDone()
     }
     BackHandler(onBack = discard)
+    // Hoisted so the form keeps its scroll position while the strain library covers it.
+    val formScroll = rememberScrollState()
+
+    if (browsingLibrary) {
+        StrainLibraryPicker(
+            vm = vm,
+            environment = form?.let { data.environment(it.environmentId) },
+            onPick = { picked ->
+                form = form?.let { p -> p.withLibraryStrain(picked).let { if (it.name.isBlank()) it.copy(name = picked.name) else it } }
+                browsingLibrary = false
+            },
+            onDismiss = { browsingLibrary = false },
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -349,7 +364,7 @@ fun PlantEditScreen(
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(formScroll)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -474,18 +489,6 @@ fun PlantEditScreen(
     }
 
     editingLog?.let { LogEditDialog(it, data, vm) { editingLog = null } }
-
-    if (browsingLibrary) {
-        StrainLibraryDialog(
-            vm = vm,
-            environment = form?.let { data.environment(it.environmentId) },
-            onPick = { picked ->
-                form = form?.let { p -> p.withLibraryStrain(picked).let { if (it.name.isBlank()) it.copy(name = picked.name) else it } }
-                browsingLibrary = false
-            },
-            onDismiss = { browsingLibrary = false },
-        )
-    }
 
     if (editingLocation) {
         LocationDialog(location, onChange = { picked -> vm.updateSettings { it.copy(location = picked) } }, onDismiss = { editingLocation = false })
