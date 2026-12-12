@@ -70,6 +70,7 @@ import com.z.grow.R
 import com.z.grow.data.GrowData
 import com.z.grow.data.GrowEnvironment
 import com.z.grow.data.GrowGuides
+import com.z.grow.data.StrainProfiles
 import com.z.grow.data.GrowStage
 import com.z.grow.data.PhotoStore
 import com.z.grow.data.Plant
@@ -405,6 +406,12 @@ fun PlantEditScreen(
             val environment = data.environment(f.environmentId)
             val guide = remember(f.type, f.strain, f.genetics, f.source, f.manufacturer, environment, location) {
                 GrowGuides.forPlant(f, environment, location)
+            }
+            if (f.type == PlantType.CANNABIS && f.strain.isNotBlank()) {
+                val description = remember(f.strain, f.genetics, f.source, f.manufacturer) {
+                    StrainProfiles.describe(f.strain, f.genetics.takeUnless { it == Genetics.UNKNOWN }, GrowGuides.isAutoflower(f))
+                }
+                StrainProfileCard(f.strain.trim(), description)
             }
             GrowGuideCard(guide, onSetLocation = { editingLocation = true })
 

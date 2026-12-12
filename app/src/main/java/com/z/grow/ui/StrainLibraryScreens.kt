@@ -216,6 +216,8 @@ private fun StrainDetail(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        val description = remember(strain) { strain.description }
+        StrainProfileCard(strain.name, description, alwaysExpanded = true)
         GrowGuideCard(guide, onSetLocation = { editingLocation = true }, alwaysExpanded = true)
     }
     if (editingLocation) {

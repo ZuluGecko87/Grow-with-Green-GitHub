@@ -16,6 +16,9 @@ data class LibraryStrain(val breeder: String, val name: String) {
 
     val autoflower: Boolean get() = GrowGuides.isAutoflower(Plant(type = PlantType.CANNABIS, strain = name, manufacturer = breeder))
 
+    /** Lineage, terpenes, effects, looks, height and growing conditions. */
+    val description: StrainDescription get() = StrainProfiles.describe(name, genetics, autoflower)
+
     /** One line for lists, e.g. "Autoflower · Indica" or "Photoperiod · Sativa-dominant hybrid · 9–10 weeks flowering". */
     val label: String
         get() {
@@ -62,7 +65,8 @@ object StrainLibrary {
 
     /**
      * Strains whose name contains [query], within one [breeder] or across the whole library.
-     * Generic strains also match on their aliases, so "GSC" finds Girl Scout Cookies.
+     * Generic strains also match on their aliases, so "GSC" finds Girl Scout Cookies, and on
+     * their terpenes, aroma and effects.
      */
     fun search(query: String, breeder: String? = null): List<LibraryStrain> {
         val q = query.trim()
@@ -70,7 +74,13 @@ object StrainLibrary {
         if (q.isEmpty()) return pool
         return pool.filter { s ->
             s.name.contains(q, ignoreCase = true) ||
-                (s.isGeneric && s.known?.aliases.orEmpty().any { it.contains(q, ignoreCase = true) })
+                (s.isGeneric && s.known?.aliases.orEmpty().any { it.contains(q, ignoreCase = true) }) ||
+                // Well-known strains also match on terpenes, aroma and effects, e.g. "limonene" or "grape".
+                (s.isGeneric && StrainProfiles.profile(s.name)?.let { p ->
+                    p.terpenes.any { it.label.contains(q, ignoreCase = true) } ||
+                        p.aroma.contains(q, ignoreCase = true) ||
+                        p.effects.contains(q, ignoreCase = true)
+                } == true)
         }
     }
 

@@ -137,13 +137,13 @@ fun GrowGuideCard(guide: GrowGuide, onSetLocation: () -> Unit, modifier: Modifie
 }
 
 @Composable
-private fun GuideHeading(text: String) {
+internal fun GuideHeading(text: String) {
     HorizontalDivider(Modifier.padding(top = 6.dp))
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
 }
 
 @Composable
-private fun Bullet(text: String) {
+internal fun Bullet(text: String) {
     Row {
         Text("•", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(14.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
