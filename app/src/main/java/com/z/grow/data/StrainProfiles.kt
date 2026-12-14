@@ -336,6 +336,13 @@ object StrainProfiles {
             PlantHeight.TALL, Difficulty.MODERATE, YieldLevel.MEDIUM,
             "Likes a warm, dry autumn; stretches in flower.",
         ),
+        "Alaskan Thunderfuck" to StrainProfile(
+            "Northern California sativa crossed with Russian genetics, developed in Alaska's Matanuska Valley", listOf(T, C, M),
+            "Pine, lemon and earthy skunk, with a hint of diesel", "Energetic, euphoric and creative",
+            "Light-green buds thick with trichomes and orange pistils",
+            PlantHeight.MEDIUM, Difficulty.MODERATE, YieldLevel.MEDIUM,
+            "Hardier in cool weather than most sativas, but still wants a dry finish. Keep airflow up as the buds fill out.",
+        ),
     )
 
     /** The profile for [strainName] or the well-known strain it's a version of, e.g. "Blue Dream Auto". */

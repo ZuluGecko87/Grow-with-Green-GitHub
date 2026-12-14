@@ -61,6 +61,11 @@ internal object Varieties {
         KnownStrain("Gorilla Zkittlez", Genetics.INDICA_DOMINANT, 8..9, "Compact and resinous; colours in cool nights."),
         KnownStrain("Cherry Pie", Genetics.INDICA_DOMINANT, 8..9, "Compact and quick; suits temperate climates."),
         KnownStrain("Strawberry Cough", Genetics.SATIVA_DOMINANT, 9..10, "Tall; likes a warm, dry autumn."),
+        KnownStrain(
+            "Alaskan Thunderfuck", Genetics.SATIVA_DOMINANT, 8..9,
+            "Bred for Alaska's short summers: copes with cool nights better than most sativas.",
+            listOf("Alaskan Thunder Fuck", "ATF", "Matanuska Thunderfuck", "Matanuska Thunder Fuck", "Matanuska Tundra", "Alaskan Thunder"),
+        ),
     )
 
     val varieties: Map<PlantType, List<KnownVariety>> = mapOf(

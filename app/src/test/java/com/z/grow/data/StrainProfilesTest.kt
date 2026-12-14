@@ -16,6 +16,13 @@ class StrainProfilesTest {
         assertEquals(Varieties.strains.map { it.name }.toSet(), StrainProfiles.profiledStrains)
     }
 
+    @Test fun alaskanThunderfuckIsFoundByItsOtherNames() {
+        listOf("Alaskan Thunderfuck", "Alaskan Thunder Fuck", "ATF", "Matanuska Thunderfuck", "Alaskan Thunderfuck Auto").forEach {
+            assertEquals(it, "Alaskan Thunderfuck", Varieties.strain(it)?.name)
+        }
+        assertNotNull(StrainProfiles.profile("ATF"))
+    }
+
     private fun assertNotNullProfile(name: String): StrainProfile {
         val p = StrainProfiles.profile(name)
         assertNotNull(name, p)
