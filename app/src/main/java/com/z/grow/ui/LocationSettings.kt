@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import com.z.grow.data.GrowLocation
+import com.z.grow.data.HardinessZone
 import com.z.grow.data.Locations
 import java.time.LocalDate
 import java.time.MonthDay
@@ -36,7 +37,13 @@ fun GrowLocation.describe(): String {
     val lat = "%.1f° %s".format(abs(latitude), if (southern) "S" else "N")
     val last = lastFrost
     val first = firstFrost
-    return if (last == null || first == null) "$lat · frost-free" else "$lat · last frost ~${formatMonthDay(last)} · first frost ~${formatMonthDay(first)}"
+    val parts = listOfNotNull(
+        lat,
+        zone?.let { "Zone ${it.label}" },
+        if (last == null || first == null) "frost-free" else "last frost ~${formatMonthDay(last)} · first frost ~${formatMonthDay(first)}",
+        "damp autumns".takeIf { humidAutumn },
+    )
+    return parts.joinToString(" · ")
 }
 
 private fun defaultFrosts(southern: Boolean): Pair<MonthDay, MonthDay> =
@@ -45,7 +52,7 @@ private fun defaultFrosts(southern: Boolean): Pair<MonthDay, MonthDay> =
 /** Picks the outdoor location used for sowing dates: a preset region or the user's own figures. */
 @Composable
 fun LocationSettings(location: GrowLocation?, onChange: (GrowLocation?) -> Unit) {
-    val preset = Locations.presets.firstOrNull { it == location }
+    val preset = Locations.presetFor(location)
     var custom by rememberSaveable { mutableStateOf(location != null && preset == null) }
     val options = listOf(NOT_SET) + Locations.presets.map { it.name } + CUSTOM
     val selected = when {
@@ -64,6 +71,7 @@ fun LocationSettings(location: GrowLocation?, onChange: (GrowLocation?) -> Unit)
                 // Start from the current region's figures so only what differs needs changing.
                 val base = location ?: defaultFrosts(false).let { (last, first) -> GrowLocation(CUSTOM_NAME, 45.0, last, first) }
                 onChange(base.copy(name = if (preset != null) CUSTOM_NAME else base.name))
+                // Zones and the damp-autumn setting carry over, so a preset can be fine-tuned.
             }
             else -> {
                 custom = false
@@ -71,10 +79,41 @@ fun LocationSettings(location: GrowLocation?, onChange: (GrowLocation?) -> Unit)
             }
         }
     }
+    if (location != null && !location.southern && !location.tropical) ZoneField(location, preset, onChange)
     if (custom && location != null) CustomLocationFields(location, onChange)
     location?.let {
         Text(it.describe(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
     }
+}
+
+/**
+ * Optional USDA hardiness zone: sets frost dates from the zone, on top of a preset region (which
+ * keeps its latitude and damp-autumn setting) or a custom location.
+ */
+@Composable
+private fun ZoneField(location: GrowLocation, preset: GrowLocation?, onChange: (GrowLocation) -> Unit) {
+    val options = listOf<HardinessZone?>(null) + HardinessZone.entries
+    DropdownField(
+        "USDA hardiness zone (optional)",
+        options,
+        location.zone,
+        { zone -> zone?.let { "Zone ${it.label}" + if (it.frostFree) " · frost-free" else " · last frost ~${formatMonthDay(it.lastFrost!!)}, first ~${formatMonthDay(it.firstFrost!!)}" } ?: if (preset != null) "Region average" else "Not set" },
+    ) { zone ->
+        onChange(
+            when {
+                zone != null -> location.copy(zone = zone, lastFrost = zone.lastFrost, firstFrost = zone.firstFrost)
+                // Back to the region's own frost dates.
+                preset != null -> preset
+                else -> location.copy(zone = null)
+            },
+        )
+    }
+    Text(
+        "Look up your zone by ZIP code at planthardiness.ars.usda.gov. It sets average frost dates for your zone; " +
+            "for exact dates, choose Custom location and enter your own.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -141,17 +180,28 @@ private fun CustomLocationFields(location: GrowLocation, onChange: (GrowLocation
                     val last = location.lastFrost
                     val first = location.firstFrost
                     if (last != null && first != null) setAsideFrosts = Triple(location.southern, last, first)
-                    onChange(location.copy(lastFrost = null, firstFrost = null))
+                    onChange(location.copy(lastFrost = null, firstFrost = null, zone = null))
                 } else {
                     // Bring back the dates set before frost-free was turned on, if the hemisphere hasn't changed.
                     val (last, first) = setAsideFrosts
                         ?.takeIf { it.first == location.southern }
                         ?.let { it.second to it.third }
                         ?: defaultFrosts(location.southern)
-                    onChange(location.copy(lastFrost = last, firstFrost = first))
+                    onChange(location.copy(lastFrost = last, firstFrost = first, zone = null))
                 }
             },
         )
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Heavy dew or damp autumns", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Turn on if dew, fog or rain soak plants in the weeks before the first frost. Adds bud-rot advice and favours faster, mould-resistant strains.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        GrowSwitch(checked = location.humidAutumn, onCheckedChange = { onChange(location.copy(humidAutumn = it)) })
     }
     val last = location.lastFrost
     val first = location.firstFrost
@@ -159,10 +209,10 @@ private fun CustomLocationFields(location: GrowLocation, onChange: (GrowLocation
         val year = LocalDate.now().year
         val format = { day: Long -> formatGuideDay(LocalDate.ofEpochDay(day)) }
         DateField("Average last spring frost", last.atYear(year).toEpochDay(), format) {
-            onChange(location.copy(lastFrost = MonthDay.from(LocalDate.ofEpochDay(it))))
+            onChange(location.copy(lastFrost = MonthDay.from(LocalDate.ofEpochDay(it)), zone = null))
         }
         DateField("Average first autumn frost", first.atYear(year).toEpochDay(), format) {
-            onChange(location.copy(firstFrost = MonthDay.from(LocalDate.ofEpochDay(it))))
+            onChange(location.copy(firstFrost = MonthDay.from(LocalDate.ofEpochDay(it)), zone = null))
         }
         Text(
             "Local gardening groups, extension services and weather services publish average frost dates. The year doesn't matter.",

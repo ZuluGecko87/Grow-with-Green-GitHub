@@ -97,7 +97,7 @@ object GrowGuides {
                 EnvironmentType.GREENHOUSE -> "In a greenhouse you can usually plant out 2–4 weeks earlier, and keep going 2–4 weeks later, than these outdoor dates."
                 else -> null
             }
-            return LocalGuide(loc.name, seasonLabel, p.fit, p.fitReason, p.dates, listOfNotNull(envNote) + p.notes)
+            return LocalGuide(loc.label, seasonLabel, p.fit, p.fitReason, p.dates, listOfNotNull(envNote) + p.notes)
         }
     }
 
@@ -234,6 +234,13 @@ object GrowGuides {
             GuideSection("Watering", cannabisWatering(ctx.medium, lean, auto)),
             GuideSection("Harvest", cannabisHarvest(lean, auto, flowerWeeks, autoWeeks, autoFlowerWeeks)),
             GuideSection("Drying & curing", cannabisCuring(lean)),
+        ) + listOfNotNull(
+            ctx.location?.takeIf { it.humidAutumn && ctx.environment?.type != EnvironmentType.INDOOR }?.let { loc ->
+                GuideSection(
+                    "Heavy dew and autumn damp",
+                    DampAutumn.advice(loc, ctx.today, auto, lean == Lean.INDICA, known?.name ?: strainName),
+                )
+            },
         )
         val local = ctx.local { s -> if (auto) autoPlan(s, autoWeeks) else photoPlan(s, lean, flowerWeeks) }
         return GrowGuide(strainName.ifBlank { "Cannabis" }, summary, basis, known?.notes, climate, practices, local, care)
@@ -381,11 +388,18 @@ object GrowGuides {
         val harvestFrom = onset.plusDays(weeks(flowerWeeks.first))
         val harvestTo = onset.plusDays(weeks(flowerWeeks.last))
 
+        val dew = DampAutumn.start(s)
         val (fit, reason) = when {
             s.frostFree -> Fit.GOOD to "No hard frost here, so it has time to finish."
             !harvestTo.isAfter(s.firstFrost.minusDays(7)) -> {
                 val spare = ChronoUnit.WEEKS.between(harvestTo, s.firstFrost)
-                Fit.GOOD to "Should finish about $spare week${if (spare == 1L) "" else "s"} before the average first frost."
+                val beforeFrost = "Should finish about $spare week${if (spare == 1L) "" else "s"} before the average first frost"
+                if (dew != null && harvestTo.isAfter(dew.plusDays(DampAutumn.TOLERABLE_DAYS))) {
+                    Fit.FAIR to "$beforeFrost, but harvest runs well into the heavy-dew weeks (from about ${DampAutumn.format(dew)}), " +
+                        "when bud rot is the main risk. A faster, mould-resistant strain or a clear roof over the plants is safer."
+                } else {
+                    Fit.GOOD to "$beforeFrost."
+                }
             }
             !harvestFrom.isAfter(s.firstFrost) -> Fit.FAIR to "Finishes close to the first frost: be ready to cover plants or harvest a little early. A greenhouse or a faster strain is safer."
             else -> Fit.POOR to "Probably won't finish before the first frost outdoors. Try a greenhouse, a faster indica or an autoflower."
@@ -396,9 +410,13 @@ object GrowGuides {
             add(GuideDate("Latest sowing for a good-sized plant", latest))
             add(GuideDate("Flowering starts (approx.)", onset))
             add(GuideDate("Harvest (approx.)", harvestFrom, harvestTo))
+            dew?.let { add(GuideDate("Heavy dew season starts (approx.)", it)) }
             if (!s.frostFree) add(GuideDate("Average first frost", s.firstFrost))
         }
         val notes = buildList {
+            if (dew != null && fit == Fit.GOOD && harvestTo.isAfter(dew)) {
+                add("Harvest lands as the heavy dew starts: check the biggest buds every day or two in the last weeks.")
+            }
             add("Photoperiod plants start flowering once nights grow long enough after midsummer, whenever they were sown. Earlier starts make bigger plants, not earlier harvests.")
             if (s.frostFree) add("Don't plant out much earlier than shown: on short spring days young plants can start flowering early.")
             if (lean == Lean.SATIVA && abs(s.location.latitude) > 42) add("Sativas often run into autumn rain and cold this far from the equator.")
@@ -439,9 +457,18 @@ object GrowGuides {
         val dates = buildList {
             add(GuideDate("Sow outdoors", earliest, latest))
             add(GuideDate("Harvest of the first sowing (approx.)", earliest.plusDays(weeks(autoWeeks.first)), earliest.plusDays(weeks(autoWeeks.last))))
+            val dew = DampAutumn.start(s)
+            val beatTheDew = dew?.minusDays(weeks(autoWeeks.last))
+            if (beatTheDew != null && !beatTheDew.isBefore(earliest) && beatTheDew.isBefore(latest)) {
+                add(GuideDate("Sow by, to harvest before the heavy dew", beatTheDew))
+            }
+            dew?.let { add(GuideDate("Heavy dew season starts (approx.)", it)) }
             if (!s.frostFree) add(GuideDate("Average first frost", s.firstFrost))
         }
         val notes = buildList {
+            if (DampAutumn.start(s) != null) {
+                add("Autos sown in late spring finish in late summer, before the dew and autumn damp that rot photoperiod buds here.")
+            }
             add("Sow where it will finish: autos don't need a transplant. Late-spring sowings get the longest days and the biggest plants; later sowings stay smaller.")
             if (s.frostFree) add("Under about 12 hours of daylight (winter) autos stay small, so sow from spring to late summer.")
         }

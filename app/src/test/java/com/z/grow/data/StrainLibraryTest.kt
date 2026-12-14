@@ -104,7 +104,9 @@ class StrainLibraryTest {
             StrainLibrary.strains(b.name).forEach { s ->
                 val guide = StrainLibrary.guide(s, null, location, today)
                 assertEquals(s.name, guide.title)
-                assertEquals("${b.name} ${s.name}", 4, guide.care.size)
+                // Feeding, watering, harvest, curing, plus dew advice for the Mid-Atlantic's damp autumns.
+                assertEquals("${b.name} ${s.name}", 5, guide.care.size)
+                assertEquals("Heavy dew and autumn damp", guide.care.last().title)
             }
         }
     }

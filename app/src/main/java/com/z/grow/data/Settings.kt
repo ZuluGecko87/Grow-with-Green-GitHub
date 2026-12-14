@@ -33,7 +33,17 @@ class SettingsStore(context: Context) {
         val name = prefs.getString(LOCATION_NAME, null) ?: return null
         val latitude = prefs.getString(LOCATION_LATITUDE, null)?.toDoubleOrNull() ?: return null
         fun monthDay(key: String) = prefs.getString(key, null)?.let { runCatching { MonthDay.parse(it) }.getOrNull() }
-        return GrowLocation(name, latitude, monthDay(LOCATION_LAST_FROST), monthDay(LOCATION_FIRST_FROST))
+        // Locations saved before the damp-autumn setting existed take it from their preset.
+        val humid = if (prefs.contains(LOCATION_HUMID_AUTUMN)) {
+            prefs.getBoolean(LOCATION_HUMID_AUTUMN, false)
+        } else {
+            Locations.presets.firstOrNull { it.name == name }?.humidAutumn ?: false
+        }
+        return GrowLocation(
+            name, latitude, monthDay(LOCATION_LAST_FROST), monthDay(LOCATION_FIRST_FROST),
+            humidAutumn = humid,
+            zone = HardinessZone.fromLabel(prefs.getString(LOCATION_ZONE, null)),
+        )
     }
 
     fun save(settings: AppSettings) = prefs.edit {
@@ -47,6 +57,8 @@ class SettingsStore(context: Context) {
         putString(LOCATION_LATITUDE, location?.latitude?.toString())
         putString(LOCATION_LAST_FROST, location?.lastFrost?.toString())
         putString(LOCATION_FIRST_FROST, location?.firstFrost?.toString())
+        putBoolean(LOCATION_HUMID_AUTUMN, location?.humidAutumn ?: false)
+        putString(LOCATION_ZONE, location?.zone?.label)
     }
 
     fun setLastBackup(millis: Long) = prefs.edit { putLong(LAST_BACKUP, millis) }
@@ -67,5 +79,7 @@ class SettingsStore(context: Context) {
         const val LOCATION_LATITUDE = "location_latitude"
         const val LOCATION_LAST_FROST = "location_last_frost"
         const val LOCATION_FIRST_FROST = "location_first_frost"
+        const val LOCATION_HUMID_AUTUMN = "location_humid_autumn"
+        const val LOCATION_ZONE = "location_zone"
     }
 }

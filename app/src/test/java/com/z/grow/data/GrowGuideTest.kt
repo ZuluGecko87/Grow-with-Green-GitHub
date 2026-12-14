@@ -74,7 +74,9 @@ class GrowGuideTest {
     @Test fun sativaThatFitsTheMidAtlanticDoesNotSayItWont() {
         val guide = GrowGuides.forPlant(cannabis("Blue Dream"), null, preset("USA – Mid-Atlantic"), today)
         val local = requireNotNull(guide.local)
-        assertEquals(Fit.GOOD, local.fit)
+        // It beats the frost; only the heavy dew keeps it from a good fit.
+        assertEquals(Fit.FAIR, local.fit)
+        assertTrue(local.fitReason, local.fitReason.contains("dew"))
         assertFalse(guide.climate.contains("too late"))
         assertTrue(local.notes.any { it.contains("finish") && it.contains("mould") })
     }

@@ -1,5 +1,13 @@
 package com.z.grow.ui
 
+import java.time.LocalDate
+
+import com.z.grow.data.GrowLocation
+
+import com.z.grow.data.DampAutumn
+
+import com.z.grow.data.RegionalPicks
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +85,8 @@ private fun StrainLibraryBrowser(
     var strainBreeder by rememberSaveable { mutableStateOf<String?>(null) }
     var strainName by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
+    val location = vm.settings.collectAsStateWithLifecycle().value.location
+    val picks = remember(location) { location?.let { RegionalPicks.forLocation(it) }.orEmpty() }
     val selected = strainBreeder?.let { b -> strainName?.let { LibraryStrain(b, it) } }
 
     val back: () -> Unit = {
@@ -97,6 +107,7 @@ private fun StrainLibraryBrowser(
 
     val title = when {
         selected != null -> selected.name
+        breeder == PICKS -> "Recommended"
         breeder != null -> breeder!!
         else -> "Strain library"
     }
@@ -110,9 +121,12 @@ private fun StrainLibraryBrowser(
             StrainDetail(vm, selected, environment, useLabel, { onUse(selected) }, Modifier.padding(padding).consumeWindowInsets(padding))
             return@Scaffold
         }
-        val currentBreeder = breeder
-        val browsingBreeders = currentBreeder == null && query.isBlank()
-        val results = remember(query, currentBreeder) { if (browsingBreeders) emptyList() else StrainLibrary.search(query, currentBreeder) }
+        val showingPicks = breeder == PICKS && query.isBlank()
+        val currentBreeder = breeder?.takeIf { it != PICKS }
+        val browsingBreeders = breeder == null && query.isBlank()
+        val results = remember(query, currentBreeder, showingPicks) {
+            if (browsingBreeders || showingPicks) emptyList() else StrainLibrary.search(query, currentBreeder)
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
             contentPadding = PaddingValues(16.dp),
@@ -133,13 +147,33 @@ private fun StrainLibraryBrowser(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (browsingBreeders) {
+            if (showingPicks && location != null) {
+                item { PicksIntro(location, picks.isEmpty()) }
+                items(picks, key = { "pick/${it.strain.name}" }) { p ->
+                    LibraryRow(title = p.strain.name, subtitle = p.reason) {
+                        strainBreeder = p.strain.breeder
+                        strainName = p.strain.name
+                    }
+                }
+            } else if (browsingBreeders) {
                 item {
                     Text(
                         "Pick a breeder, or Generic for well-known strains, to see recommendations for growing, feeding, watering, harvest and curing.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (location != null && !location.tropical) {
+                    item(key = PICKS) {
+                        LibraryRow(
+                            title = "Recommended for your area",
+                            subtitle = "${picks.size} strains for ${location.label}" +
+                                if (location.humidAutumn) ", chosen for damp autumns" else "",
+                        ) {
+                            breeder = PICKS
+                            query = ""
+                        }
+                    }
                 }
                 items(StrainLibrary.breeders, key = { it.name }) { b ->
                     LibraryRow(
@@ -170,6 +204,40 @@ private fun StrainLibraryBrowser(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Stands in for a breeder name while the recommended strains are showing. */
+private const val PICKS = "\u0000picks"
+
+@Composable
+private fun PicksIntro(location: GrowLocation, none: Boolean) {
+    val dew = remember(location) { DampAutumn.upcoming(location, LocalDate.now()) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+        Text(
+            "Well-known strains that should finish outdoors in ${location.label}" +
+                when {
+                    dew != null -> ", no more than about two weeks into the heavy-dew season (from about ${DampAutumn.format(dew)}), " +
+                        "and that growers report hold up to damp. Earliest first."
+                    location.humidAutumn -> ", picked for damp autumns. Earliest first."
+                    else -> ". Earliest first."
+                },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (location.humidAutumn) {
+            Text(
+                "Autoflowers sown in late spring finish in late summer, before the dew: browse a breeder such as FastBuds or Mephisto Genetics. " +
+                    "Each strain's guide covers what to do about dew and bud rot.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (none) {
+            Text(
+                "None of the well-known strains is a good fit outdoors here. Try an autoflower, or a greenhouse to extend the season.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

@@ -15,6 +15,8 @@ An Android app for managing indoor and outdoor grows — plants, grow spaces, wa
 - **Reminders** — a daily notification of what's due, including overdue tasks.
 - **Achievements** — badges for milestones, shown on the plant that earned them.
 - **Look and feel** — a clean, iOS-inspired design: grouped grey backgrounds with white cards (black in dark mode), large titles, a flat tab bar, and iOS-style switches and segmented controls.
+- **Damp autumns and recommended strains** — regions with heavy dew or rain before the first frost (the US Mid-Atlantic, Northeast, Midwest and Southeast, the Pacific Northwest, the UK and northern Europe, and others) show when the heavy dew usually starts, rate a strain only as a good fit if it's harvested within about two weeks of it, and add a "Heavy dew and autumn damp" section to each cannabis guide: site, clear roofs, airflow, daily bud-rot checks and drying. Autos get a sow-by date to finish before the dew. The Library's "Recommended for your area" lists well-known strains that finish in time, and in damp regions only those growers report hold up to mould.
+- **Hardiness zones** — in North America you can refine a region (or a custom location) by USDA hardiness zone, 3a to 11, which sets average frost dates for that zone. A custom location can also be marked as having damp autumns.
 - **Version label** — the foot of Settings shows the version name, build number, build type and the git commit the app was built from. Set `versionName` and `versionCode` in `app/build.gradle.kts`, and raise `versionCode` by one for each release.
 - **Backup** — save everything (database and photos) to Google Drive or any location via the system file picker; restore after a reinstall.
 
