@@ -71,6 +71,14 @@ class GrowGuideTest {
         assertTrue(requireNotNull(harvest.to).isBefore(LocalDate.of(2027, 11, 1)))
     }
 
+    @Test fun sativaThatFitsTheMidAtlanticDoesNotSayItWont() {
+        val guide = GrowGuides.forPlant(cannabis("Blue Dream"), null, preset("USA – Mid-Atlantic"), today)
+        val local = requireNotNull(guide.local)
+        assertEquals(Fit.GOOD, local.fit)
+        assertFalse(guide.climate.contains("too late"))
+        assertTrue(local.notes.any { it.contains("finish") && it.contains("mould") })
+    }
+
     @Test fun longSativaIsAPoorFitInTheCanadianPrairies() {
         val guide = GrowGuides.forPlant(cannabis("Amnesia Haze"), null, prairies, today)
         assertEquals(Fit.POOR, guide.local?.fit)

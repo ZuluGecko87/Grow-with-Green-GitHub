@@ -65,7 +65,7 @@ fun GrowGuideCard(guide: GrowGuide, onSetLocation: () -> Unit, modifier: Modifie
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Card(
         modifier.fillMaxWidth().animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(

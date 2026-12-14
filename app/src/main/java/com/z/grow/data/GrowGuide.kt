@@ -196,7 +196,8 @@ object GrowGuides {
                 Lean.SATIVA ->
                     "Does best in warm climates with long, frost-free autumns, roughly below 35° latitude: Southern California, Spain's " +
                         "Mediterranean coast, Morocco, South Africa, Australia, Mexico, the Caribbean, Colombia and Southeast Asia. Flowering " +
-                        "runs into late October or November (April–May in the southern hemisphere), too late for most northern summers."
+                        "runs into late October or November (April–May in the southern hemisphere), so farther from the equator it only finishes " +
+                        "where the first frost comes late and autumns stay dry. Check the sowing times for your location below."
             }
         }
 
@@ -401,6 +402,9 @@ object GrowGuides {
             add("Photoperiod plants start flowering once nights grow long enough after midsummer, whenever they were sown. Earlier starts make bigger plants, not earlier harvests.")
             if (s.frostFree) add("Don't plant out much earlier than shown: on short spring days young plants can start flowering early.")
             if (lean == Lean.SATIVA && abs(s.location.latitude) > 42) add("Sativas often run into autumn rain and cold this far from the equator.")
+            else if (lean == Lean.SATIVA && abs(s.location.latitude) > 35 && fit != Fit.POOR) {
+                add("You're farther from the equator than this strain likes, but your first frost comes late enough for it to finish. Autumn damp is the bigger risk here: give it airflow and check the biggest buds for mould in the last weeks.")
+            }
         }
         return LocalPlan(fit, reason, dates, notes, latest)
     }

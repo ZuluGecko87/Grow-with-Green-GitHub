@@ -41,7 +41,7 @@ fun StrainProfileCard(title: String, description: StrainDescription, modifier: M
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Card(
         modifier.fillMaxWidth().animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
