@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,19 +69,16 @@ fun JournalScreen(data: GrowData, vm: GrowViewModel, onOpen: (Long) -> Unit, onN
     val items = data.timeline(filter, includeLogs = showLogs)
 
     Scaffold(
-        topBar = { GrowTopBar("Journal") },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onNew,
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text("New entry") },
-            )
+        topBar = {
+            GrowTopBar("Journal") {
+                IconButton(onClick = onNew) { Icon(Icons.Filled.Add, contentDescription = "New entry") }
+            }
         },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (data.plants.isNotEmpty()) {

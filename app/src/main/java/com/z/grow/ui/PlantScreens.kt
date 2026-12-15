@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -29,15 +30,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,9 +49,6 @@ import androidx.compose.material3.FilledTonalButton
 import com.z.grow.data.DeathReason
 import com.z.grow.data.EarnedAchievement
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,12 +58,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.z.grow.data.Catalog
 import com.z.grow.data.Genetics
+import com.z.grow.data.LibraryStrain
+import com.z.grow.data.withLibraryStrain
+import androidx.compose.ui.res.painterResource
+import com.z.grow.R
 import com.z.grow.data.GrowData
 import com.z.grow.data.GrowEnvironment
+import com.z.grow.data.GrowGuides
+import com.z.grow.data.StrainProfiles
 import com.z.grow.data.GrowStage
 import com.z.grow.data.PhotoStore
 import com.z.grow.data.Plant
@@ -99,37 +103,26 @@ fun PlantsScreen(data: GrowData, vm: GrowViewModel, onOpen: (Long) -> Unit) {
     }
 
     Scaffold(
-        topBar = { GrowTopBar("Plants") },
-        snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (!showArchive) {
-                ExtendedFloatingActionButton(
-                    onClick = { onOpen(0) },
-                    icon = { Icon(Icons.Filled.Add, null) },
-                    text = { Text("Add plant") },
-                )
+        topBar = {
+            GrowTopBar("Plants") {
+                if (!showArchive) IconButton(onClick = { onOpen(0) }) { Icon(Icons.Filled.Add, contentDescription = "Add plant") }
             }
         },
+        snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = !showArchive,
-                        onClick = { showArchive = false },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) { Text("Active (${data.activePlants.size})") }
-                    SegmentedButton(
-                        selected = showArchive,
-                        onClick = { showArchive = true },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) { Text("Archive (${data.archivedPlants.size})") }
-                }
+                SegmentedControl(
+                    options = listOf(false, true),
+                    selected = showArchive,
+                    label = { archived -> if (archived) "Archive (${data.archivedPlants.size})" else "Active (${data.activePlants.size})" },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { showArchive = it }
             }
             if (plants.isEmpty()) {
                 item {
@@ -278,15 +271,22 @@ fun PlantEditScreen(
     data: GrowData,
     vm: GrowViewModel,
     onDone: () -> Unit,
+    /** For a new plant started from the strain library. */
+    initialStrain: LibraryStrain? = null,
     onNewJournal: () -> Unit,
     onOpenJournal: (Long) -> Unit,
 ) {
     val context = LocalContext.current
-    var form by remember { mutableStateOf(if (id == 0L) Plant() else null) }
+    val location = vm.settings.collectAsStateWithLifecycle().value.location
+    var form by remember {
+        mutableStateOf(if (id == 0L) Plant().let { p -> initialStrain?.let { p.withLibraryStrain(it).copy(name = it.name) } ?: p } else null)
+    }
+    var browsingLibrary by remember { mutableStateOf(false) }
     var original by remember { mutableStateOf<Plant?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var editingLog by remember { mutableStateOf<TaskLog?>(null) }
     var stageDialog by remember { mutableStateOf<GrowStage?>(null) }
+    var editingLocation by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
         if (id != 0L) {
             val loaded = vm.plant(id) ?: Plant()
@@ -309,6 +309,21 @@ fun PlantEditScreen(
         onDone()
     }
     BackHandler(onBack = discard)
+    // Hoisted so the form keeps its scroll position while the strain library covers it.
+    val formScroll = rememberScrollState()
+
+    if (browsingLibrary) {
+        StrainLibraryPicker(
+            vm = vm,
+            environment = form?.let { data.environment(it.environmentId) },
+            onPick = { picked ->
+                form = form?.let { p -> p.withLibraryStrain(picked).let { if (it.name.isBlank()) it.copy(name = picked.name) else it } }
+                browsingLibrary = false
+            },
+            onDismiss = { browsingLibrary = false },
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -330,7 +345,7 @@ fun PlantEditScreen(
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(formScroll)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -382,8 +397,23 @@ fun PlantEditScreen(
                 onValueChange = { form = f.copy(strain = it) },
                 placeholder = "Pick one or type your own",
             )
+            OutlinedButton(onClick = { browsingLibrary = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(painterResource(R.drawable.ic_library), contentDescription = null)
+                Text("Browse strain library", Modifier.padding(start = 8.dp))
+            }
             DropdownField("Genetics", Genetics.entries, f.genetics, { it.label }) { form = f.copy(genetics = it) }
             DropdownField("Started from", PlantSource.entries, f.source, { it.label }) { form = f.copy(source = it) }
+            val environment = data.environment(f.environmentId)
+            val guide = remember(f.type, f.strain, f.genetics, f.source, f.manufacturer, environment, location) {
+                GrowGuides.forPlant(f, environment, location)
+            }
+            if (f.type == PlantType.CANNABIS && f.strain.isNotBlank()) {
+                val description = remember(f.strain, f.genetics, f.source, f.manufacturer) {
+                    StrainProfiles.describe(f.strain, f.genetics.takeUnless { it == Genetics.UNKNOWN }, GrowGuides.isAutoflower(f))
+                }
+                StrainProfileCard(f.strain.trim(), description)
+            }
+            GrowGuideCard(guide, onSetLocation = { editingLocation = true })
 
             SectionTitle("Grow")
             DropdownField(
@@ -422,7 +452,7 @@ fun PlantEditScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = f.remindersEnabled, onCheckedChange = { form = f.copy(remindersEnabled = it) })
+                GrowSwitch(checked = f.remindersEnabled, onCheckedChange = { form = f.copy(remindersEnabled = it) })
             }
 
             OutlinedTextField(
@@ -446,6 +476,10 @@ fun PlantEditScreen(
     }
 
     editingLog?.let { LogEditDialog(it, data, vm) { editingLog = null } }
+
+    if (editingLocation) {
+        LocationDialog(location, onChange = { picked -> vm.updateSettings { it.copy(location = picked) } }, onDismiss = { editingLocation = false })
+    }
 
     val current = form
     val target = stageDialog

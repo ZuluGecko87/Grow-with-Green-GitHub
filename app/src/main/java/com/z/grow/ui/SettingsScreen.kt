@@ -1,5 +1,7 @@
 package com.z.grow.ui
 
+import com.z.grow.BuildConfig
+
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -24,7 +26,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -114,7 +115,7 @@ fun SettingsScreen(vm: GrowViewModel, onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(
+                GrowSwitch(
                     checked = settings.remindersEnabled,
                     onCheckedChange = { on ->
                         if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifications.canPost(context)) {
@@ -142,6 +143,13 @@ fun SettingsScreen(vm: GrowViewModel, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
+            SectionTitle("Growing location")
+            Text(
+                "Used by each plant's growing guide to work out sowing, planting-out and harvest dates from your latitude and average frost dates.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            LocationSettings(settings.location) { location -> vm.updateSettings { it.copy(location = location) } }
 
             SectionTitle("Backup to Google Drive")
             Text(
@@ -179,7 +187,7 @@ fun SettingsScreen(vm: GrowViewModel, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
+                    GrowSwitch(
                         checked = settings.autoBackup,
                         onCheckedChange = { on -> vm.updateSettings { it.copy(autoBackup = on) } },
                     )
@@ -197,6 +205,8 @@ fun SettingsScreen(vm: GrowViewModel, onBack: () -> Unit) {
                     Text(it)
                 }
             }
+
+            VersionLabel(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp))
         }
     }
 
@@ -221,6 +231,24 @@ fun SettingsScreen(vm: GrowViewModel, onBack: () -> Unit) {
                 }) { Text("Restore") }
             },
             dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** The app's version, build number, build type and commit, like the version line at the foot of iOS settings. */
+@Composable
+private fun VersionLabel(modifier: Modifier = Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "Grow with Green ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            style = MaterialTheme.typography.bodySmall,
+            color = muted,
+        )
+        Text(
+            listOfNotNull(BuildConfig.BUILD_TYPE.takeIf { it != "release" }, "commit ${BuildConfig.GIT_COMMIT}").joinToString(" · "),
+            style = MaterialTheme.typography.labelSmall,
+            color = muted,
         )
     }
 }

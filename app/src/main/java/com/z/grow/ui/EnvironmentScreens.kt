@@ -24,7 +24,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,11 +31,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,13 +54,10 @@ import kotlin.math.roundToInt
 @Composable
 fun EnvironmentsScreen(data: GrowData, onOpen: (Long) -> Unit) {
     Scaffold(
-        topBar = { GrowTopBar("Environments") },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onOpen(0) },
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text("Add environment") },
-            )
+        topBar = {
+            GrowTopBar("Spaces") {
+                IconButton(onClick = { onOpen(0) }) { Icon(Icons.Filled.Add, contentDescription = "Add environment") }
+            }
         },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
@@ -74,7 +66,7 @@ fun EnvironmentsScreen(data: GrowData, onOpen: (Long) -> Unit) {
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(data.environments, key = { it.id }) { env ->
@@ -168,15 +160,7 @@ fun EnvironmentEditScreen(id: Long, vm: GrowViewModel, onDone: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                EnvironmentType.entries.forEachIndexed { index, type ->
-                    SegmentedButton(
-                        selected = f.type == type,
-                        onClick = { form = f.copy(type = type) },
-                        shape = SegmentedButtonDefaults.itemShape(index, EnvironmentType.entries.size),
-                    ) { Text(type.label) }
-                }
-            }
+            SegmentedControl(EnvironmentType.entries, f.type, { it.label }, Modifier.fillMaxWidth()) { form = f.copy(type = it) }
             DropdownField("Growing medium", GrowMedium.entries, f.medium, { it.label }) { form = f.copy(medium = it) }
             OutlinedTextField(
                 value = f.size,
@@ -208,7 +192,7 @@ fun EnvironmentEditScreen(id: Long, vm: GrowViewModel, onDone: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
+                    GrowSwitch(
                         checked = f.flipEpochDay != null,
                         onCheckedChange = { on ->
                             form = f.copy(flipEpochDay = if (on) LocalDate.now().plusWeeks(4).toEpochDay() else null)
